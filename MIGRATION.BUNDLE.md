@@ -42,6 +42,14 @@ URL: ws://192.168.1.139:18789
 Token: read from ~/Desktop/openclaw-home/.openclaw/openclaw.json on the Spark
 ```
 
+For this Spark, use the custom OpenClaw home explicitly during restore:
+
+```bash
+export OPENCLAW_HOME="/home/mxrcmunoz/Desktop/openclaw-home"
+export OPENCLAW_STATE_TARGET="/home/mxrcmunoz/Desktop/openclaw-home/.openclaw"
+export OPENCLAW_WORKSPACE_TARGET="/home/mxrcmunoz/Desktop/openclaw-home/.openclaw/workspace"
+```
+
 ## Preferred migration path
 
 Use SSH for the actual transfer.
