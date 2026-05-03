@@ -18,12 +18,20 @@ Do not commit the generated archives. They can contain tokens, channel credentia
 
 ## Folder layout
 
+- `mac/preflight-openclaw-migration.sh`
+  Checks the Mac-side OpenClaw paths, SSH reachability, and bundle prerequisites.
+- `mac/stop-openclaw-on-mac.sh`
+  Stops the local Mac gateway before you create a transfer bundle.
+- `mac/start-openclaw-on-mac.sh`
+  Starts the local Mac gateway again if you need to roll back or keep using it temporarily.
 - `mac/create-openclaw-transfer-bundle.sh`
   Creates a timestamped archive of state and workspace on the Mac.
 - `mac/copy-bundle-to-spark.sh`
   Copies the generated bundle to the Spark over SSH/SCP.
 - `spark/restore-openclaw-on-spark.sh`
   Restores the bundle on the Spark, applies OpenClaw doctor, and prints next steps.
+- `spark/verify-openclaw-on-spark.sh`
+  Runs post-restore checks on the Spark and prints the remote-connect next steps.
 
 ## Assumptions
 
@@ -37,7 +45,9 @@ Do not commit the generated archives. They can contain tokens, channel credentia
 On the Mac:
 
 ```bash
-chmod +x mac/create-openclaw-transfer-bundle.sh mac/copy-bundle-to-spark.sh
+chmod +x mac/*.sh
+./mac/preflight-openclaw-migration.sh
+./mac/stop-openclaw-on-mac.sh
 ./mac/create-openclaw-transfer-bundle.sh
 ./mac/copy-bundle-to-spark.sh
 ```
@@ -55,17 +65,20 @@ On the Spark:
 ```bash
 chmod +x ../restore-openclaw-on-spark.sh
 ../restore-openclaw-on-spark.sh
+../verify-openclaw-on-spark.sh
 ```
 
 ## Recommended migration order
 
 1. Stop the OpenClaw gateway on the Mac before bundling.
-2. Create the transfer bundle on the Mac.
-3. Copy the bundle to the Spark over SCP.
-4. SSH into the Spark and restore the bundle there.
-5. Run `openclaw doctor`.
-6. Start the gateway on the Spark.
-7. Repoint the macOS app to the Spark using Remote over SSH.
+2. Confirm OpenClaw is runnable on the Spark before you move real state.
+3. Create the transfer bundle on the Mac.
+4. Copy the bundle to the Spark over SCP.
+5. SSH into the Spark and restore the bundle there.
+6. Run `openclaw doctor`.
+7. Start the gateway on the Spark.
+8. Run the Spark verification script.
+9. Repoint the macOS app to the Spark using Remote over SSH.
 
 ## Safety notes
 
@@ -73,6 +86,7 @@ chmod +x ../restore-openclaw-on-spark.sh
 - Prefer a private repo only for the scripts and docs, never for the generated bundle.
 - Verify file ownership on the Spark matches the user that will run the gateway.
 - If your current setup uses a non-default profile or custom `OPENCLAW_STATE_DIR`, set those explicitly when you run the scripts.
+- Do a dry run on the Spark first with a fresh local OpenClaw config so you know the CLI, SSH, and gateway startup all work before you migrate secrets and sessions.
 
 ## Example
 
@@ -92,3 +106,17 @@ SPARK_USER=mxrcmunoz \
 REMOTE_DIR=/home/mxrcmunoz/migrations \
 ./mac/copy-bundle-to-spark.sh
 ```
+
+## Should OpenClaw be working on the Spark first?
+
+Yes. That is the safer order.
+
+Before you migrate your real state, confirm on the Spark that:
+
+- `openclaw --version` works
+- `openclaw status` works
+- `openclaw doctor` runs cleanly enough to complete
+- you can start the gateway there
+- you can SSH from the Mac to the Spark without prompts
+
+That reduces the risk of mixing migration problems with installation problems. Treat the migration as a second step, not the first step.
