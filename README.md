@@ -68,6 +68,38 @@ chmod +x ../restore-openclaw-on-spark.sh
 ../verify-openclaw-on-spark.sh
 ```
 
+## Mac Remote Settings
+
+If you want the Mac OpenClaw client to talk to the Spark gateway over LAN during migration, use:
+
+- Spark host: `192.168.1.139`
+- Gateway port: `18789`
+- Gateway token: read it from the Spark file `~/Desktop/openclaw-home/.openclaw/openclaw.json`
+- Spark LAN launcher: `/home/mxrcmunoz/Desktop/bin/ocgw-lan`
+
+Start the Spark gateway in LAN mode:
+
+```bash
+/home/mxrcmunoz/Desktop/bin/ocgw-lan
+```
+
+Then on the Mac, connect using either of these patterns:
+
+1. OpenClaw macOS app or client using the Spark gateway directly
+
+```text
+URL: ws://192.168.1.139:18789
+Token: <gateway token from the Spark config>
+```
+
+2. SSH directly into the Spark and run the restore there
+
+```bash
+ssh mxrcmunoz@192.168.1.139
+```
+
+For migration itself, SSH is still the preferred transport. The LAN gateway is mainly useful if you want Mac-side agents or clients to coordinate against the Spark during the transition window.
+
 ## Recommended migration order
 
 1. Stop the OpenClaw gateway on the Mac before bundling.
