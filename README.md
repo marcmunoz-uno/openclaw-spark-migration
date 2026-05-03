@@ -68,6 +68,14 @@ chmod +x ../restore-openclaw-on-spark.sh
 ../verify-openclaw-on-spark.sh
 ```
 
+If the Spark uses a custom OpenClaw home instead of `~/.openclaw`, set these before restore:
+
+```bash
+export OPENCLAW_HOME="/home/mxrcmunoz/Desktop/openclaw-home"
+export OPENCLAW_STATE_TARGET="/home/mxrcmunoz/Desktop/openclaw-home/.openclaw"
+export OPENCLAW_WORKSPACE_TARGET="/home/mxrcmunoz/Desktop/openclaw-home/.openclaw/workspace"
+```
+
 ## Mac Remote Settings
 
 If you want the Mac OpenClaw client to talk to the Spark gateway over LAN during migration, use:
