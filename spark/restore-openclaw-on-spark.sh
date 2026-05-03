@@ -2,9 +2,16 @@
 set -euo pipefail
 
 RESTORE_ROOT="${1:-$PWD}"
-STATE_TARGET="${OPENCLAW_STATE_TARGET:-$HOME/.openclaw}"
-WORKSPACE_TARGET="${OPENCLAW_WORKSPACE_TARGET:-$STATE_TARGET/workspace}"
 OPENCLAW_BIN="${OPENCLAW_BIN:-openclaw}"
+
+if [[ -n "${OPENCLAW_HOME:-}" ]]; then
+  DEFAULT_STATE_TARGET="${OPENCLAW_HOME%/}/.openclaw"
+else
+  DEFAULT_STATE_TARGET="$HOME/.openclaw"
+fi
+
+STATE_TARGET="${OPENCLAW_STATE_TARGET:-$DEFAULT_STATE_TARGET}"
+WORKSPACE_TARGET="${OPENCLAW_WORKSPACE_TARGET:-$STATE_TARGET/workspace}"
 
 STATE_SOURCE="${RESTORE_ROOT}/state"
 WORKSPACE_SOURCE="${RESTORE_ROOT}/workspace"
@@ -13,6 +20,14 @@ if [[ ! -d "${STATE_SOURCE}" ]]; then
   echo "Missing state directory in restore bundle: ${STATE_SOURCE}" >&2
   exit 1
 fi
+
+cat <<EOF
+Restore targets:
+  OPENCLAW_HOME:    ${OPENCLAW_HOME:-<unset>}
+  state target:     ${STATE_TARGET}
+  workspace target: ${WORKSPACE_TARGET}
+  restore source:   ${RESTORE_ROOT}
+EOF
 
 mkdir -p "$(dirname "${STATE_TARGET}")"
 
@@ -34,6 +49,11 @@ if [[ -d "${WORKSPACE_SOURCE}" && "${WORKSPACE_SOURCE}" != "${STATE_SOURCE}/work
   fi
 
   cp -a "${WORKSPACE_SOURCE}" "${WORKSPACE_TARGET}"
+fi
+
+if [[ -f "${WORKSPACE_TARGET%/}/BOOTSTRAP.md" ]]; then
+  echo "Removing inherited BOOTSTRAP.md from restored workspace"
+  rm -f "${WORKSPACE_TARGET%/}/BOOTSTRAP.md"
 fi
 
 echo "Running OpenClaw doctor"
