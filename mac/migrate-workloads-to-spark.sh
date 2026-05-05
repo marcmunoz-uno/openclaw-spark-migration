@@ -72,13 +72,13 @@ done
 
 # Extract every unique top-level Mac dir referenced from jobs.json,
 # excluding things already inside the .openclaw bundle.
-# Use while-read instead of mapfile/readarray — macOS default bash is 3.2,
-# and those builtins arrived in bash 4.
-TOP_DIRS=()
-while IFS= read -r line; do
-  [[ -n "${line}" ]] && TOP_DIRS+=("${line}")
-done < <(
-  python3 - "${JOBS_JSON}" "${MAC_HOME_PREFIX}" <<'PY'
+#
+# Use a temp file rather than process substitution + heredoc — that combo
+# trips up macOS's default bash 3.2 with "ambiguous redirect" errors.
+TMPFILE="$(mktemp -t openclaw-migration.XXXXXX)"
+trap 'rm -f "${TMPFILE}"' EXIT
+
+python3 - "${JOBS_JSON}" "${MAC_HOME_PREFIX}" > "${TMPFILE}" <<'PY'
 import json, re, sys
 jobs_path, mac_home = sys.argv[1:3]
 text = open(jobs_path).read()
@@ -96,7 +96,11 @@ for m in pat.finditer(text):
     seen.add(full)
     print(full)
 PY
-)
+
+TOP_DIRS=()
+while IFS= read -r line; do
+  [[ -n "${line}" ]] && TOP_DIRS+=("${line}")
+done < "${TMPFILE}"
 
 if [[ -n "${ONLY}" ]]; then
   TOP_DIRS=("${ONLY}")
