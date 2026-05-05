@@ -15,20 +15,23 @@ JOBS_JSON="${JOBS_JSON:-${STATE_DIR}/cron/jobs.json}"
 REPORT="${REPORT:-${HOME}/.openclaw-migration-backup/mac-only-payloads-report.txt}"
 mkdir -p "$(dirname "${REPORT}")"
 
-# macOS-only tools / patterns to flag. Extend as you discover more.
+# macOS-only tools to flag. The pattern must indicate a TOOL the script
+# shells out to that ONLY exists on macOS — not descriptive prose, not a
+# remote API, not a path convention.
+#
+# Removed (false positives):
+#   - blooio / iMessage — Blooio is a cloud iMessage API, works from any OS via HTTP
+#   - Library/Application Support — path convention, appears in prose
+#   - /Applications/ — same; usually descriptive
 MAC_ONLY_TOOLS=(
-  "osascript"
-  "pbcopy"
-  "pbpaste"
-  "mdfind"
-  "mdls"
-  "say"           # macOS text-to-speech
-  "open -a"       # opens macOS apps
-  "automator"
-  "blooio"        # iMessage gateway
-  "/Applications/" # macOS app paths
-  "Library/Application Support" # macOS conventions
-  "iMessage"
+  "osascript"     # AppleScript runner
+  "pbcopy"        # macOS clipboard write
+  "pbpaste"       # macOS clipboard read
+  "mdfind"        # Spotlight CLI
+  "mdls"          # macOS metadata reader
+  "say "          # text-to-speech (trailing space avoids matching the word "say")
+  "open -a "      # opens macOS apps (trailing space avoids unrelated "open" usage)
+  "automator"     # macOS workflow runner
   "AppleScript"
 )
 
