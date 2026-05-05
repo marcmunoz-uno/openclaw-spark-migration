@@ -36,6 +36,24 @@ Do not commit the generated archives. They can contain tokens, channel credentia
   Rewrites `/Users/marcmunoz/.openclaw` → `${OPENCLAW_STATE_TARGET}` and `/Users/marcmunoz/` → `/home/mxrcmunoz/` inside every JSON config in the restored state. Generates a `broken-paths-report-*.txt` listing any rewritten path that doesn't exist on the Spark — those are workloads (autoskill, n8n-workflows, etc.) that need to be migrated separately before their cron jobs can succeed.
 - `spark/verify-openclaw-on-spark.sh`
   Runs post-restore + post-rewrite checks: openclaw doctor, residual Mac-path leaks, broken-paths report summary.
+- `mac/audit-mac-only-payloads.sh` *(new)*
+  Pre-migration scan of `jobs.json` for macOS-only tooling (`osascript`, `blooio`, `pbcopy`, `pbpaste`, `mdfind`, `iMessage`, `/Applications/`, etc.). Per-job report so you can triage BEFORE cutover: keep on Mac, rewrite for Linux, or delete.
+- `mac/transfer-secrets-to-spark.sh` *(new)*
+  Copies dotenv files (default: `~/.openclaw/.env`, `~/Developer/browser-harness/.env`; extend via `SECRET_FILES=`) over SSH. sha256 verify on both ends, `chmod 600` on Spark, backs up any pre-existing file. NEVER prints values — only key names + lengths.
+- `mac/migrate-workloads-to-spark.sh`
+  Now uses `--no-owner --no-group` so Mac uid 501 doesn't end up on the Spark.
+- `mac/copy-bundle-to-spark.sh`
+  Now sha256-verifies the bundle in transit AND copies all six `spark/*.sh` companion scripts in one shot.
+- `mac/stop-openclaw-on-mac.sh`
+  Now SIGTERMs all `openclaw*` procs (not just gateway), SIGKILLs stragglers, then quiesces 5s for SQLite fsync — guarantees the bundle captures consistent state.
+- `mac/finalize-mac-cutover.sh` / `mac/undo-mac-cutover.sh` *(existing)*
+  Permanent Spark-becomes-authoritative cutover with marker-file-driven undo.
+- `spark/post-migration-fixups.sh` *(new)*
+  Idempotent four-step cleanup after restore + rewrite: (1) set TZ to `America/New_York`, (2) rewrite symlinks pointing at `/Users/marcmunoz/*`, (3) chown anything still owned by uid 501, (4) recreate Python venvs (`uv venv && uv pip install -e .`) for every migrated repo with a `pyproject.toml` or `requirements.txt`. `--dry-run` flag.
+- `spark/validate-payloads.sh` *(new)*
+  Walks every cron payload, runs three checks per job: `bash -n` on fenced shell blocks (syntax errors), `command -v` on every binary token (missing tools), `test -e` on every `/home/mxrcmunoz/*` and `/opt/*` path (missing files). Outputs a green/yellow/red sorted report.
+- `spark/start-spark-gateway.sh` *(existing)*
+  Guarded gateway start. Refuses to start until path-leak check, broken-paths report, and zero-broken-paths all pass. `--force` to bypass.
 
 ## Assumptions
 
