@@ -12,6 +12,7 @@ VERIFY_SCRIPT="${SCRIPT_DIR}/../spark/verify-openclaw-on-spark.sh"
 START_SCRIPT="${SCRIPT_DIR}/../spark/start-spark-gateway.sh"
 FIXUPS_SCRIPT="${SCRIPT_DIR}/../spark/post-migration-fixups.sh"
 VALIDATE_SCRIPT="${SCRIPT_DIR}/../spark/validate-payloads.sh"
+DEPLOY_AMS_SCRIPT="${SCRIPT_DIR}/../spark/deploy-agent-memory-server.sh"
 
 if [[ -z "${OPENCLAW_BUNDLE}" ]]; then
   latest_bundle="$(find "$PWD/out" -maxdepth 1 -type f -name 'openclaw-transfer-*.tgz' | sort | tail -n 1 || true)"
@@ -48,8 +49,8 @@ if [[ "${src_hash}" != "${dst_hash}" ]]; then
 fi
 echo "  ✓ sha256 match"
 
-echo "Copying companion scripts (restore, rewrite-paths, verify, start, fixups, validate)"
-for script in "${RESTORE_SCRIPT}" "${REWRITE_SCRIPT}" "${VERIFY_SCRIPT}" "${START_SCRIPT}" "${FIXUPS_SCRIPT}" "${VALIDATE_SCRIPT}"; do
+echo "Copying companion scripts (restore, rewrite-paths, verify, start, fixups, validate, deploy-agent-memory)"
+for script in "${RESTORE_SCRIPT}" "${REWRITE_SCRIPT}" "${VERIFY_SCRIPT}" "${START_SCRIPT}" "${FIXUPS_SCRIPT}" "${VALIDATE_SCRIPT}" "${DEPLOY_AMS_SCRIPT}"; do
   if [[ -f "${script}" ]]; then
     scp -p -q "${script}" "${SPARK_USER}@${SPARK_HOST}:${REMOTE_DIR}/"
   fi
