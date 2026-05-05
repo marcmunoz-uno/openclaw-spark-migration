@@ -13,7 +13,9 @@ set -euo pipefail
 STATE_DIR="${OPENCLAW_STATE_DIR:-$HOME/.openclaw}"
 OPENCLAW_BIN="${OPENCLAW_BIN:-openclaw}"
 ARCHIVE_DIR="${STATE_DIR}.archived.$(date +%Y%m%d-%H%M%S)"
-BACKUP_DIR="${BACKUP_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/.cron-backup}"
+# Default backup OUTSIDE the repo so a stray `git add -A` can't push crontab
+# snapshots (which may contain env vars or secrets).
+BACKUP_DIR="${BACKUP_DIR:-${HOME}/.openclaw-migration-backup}"
 ASSUME_YES="${ASSUME_YES:-no}"
 ARCHIVE_MARKER="${HOME}/.openclaw-cutover-marker"
 

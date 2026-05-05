@@ -12,7 +12,8 @@ set -euo pipefail
 
 STATE_DIR="${OPENCLAW_STATE_DIR:-$HOME/.openclaw}"
 JOBS_JSON="${JOBS_JSON:-${STATE_DIR}/cron/jobs.json}"
-REPORT="${REPORT:-./mac-only-payloads-report.txt}"
+REPORT="${REPORT:-${HOME}/.openclaw-migration-backup/mac-only-payloads-report.txt}"
+mkdir -p "$(dirname "${REPORT}")"
 
 # macOS-only tools / patterns to flag. Extend as you discover more.
 MAC_ONLY_TOOLS=(

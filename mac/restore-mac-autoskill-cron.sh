@@ -3,7 +3,7 @@
 
 set -euo pipefail
 
-BACKUP_DIR="${BACKUP_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/.cron-backup}"
+BACKUP_DIR="${BACKUP_DIR:-${HOME}/.openclaw-migration-backup}"
 
 if [[ ! -d "${BACKUP_DIR}" ]]; then
   echo "no backup dir at ${BACKUP_DIR} — nothing to restore." >&2

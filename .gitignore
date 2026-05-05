@@ -1,2 +1,11 @@
 out/
 *.tgz
+
+# Defensive — even though all backup defaults now live in $HOME, never let
+# anything like these end up in the repo if a user overrides BACKUP_DIR
+.cron-backup/
+*.bak
+*.bak.*
+mac-only-payloads-report.txt
+broken-paths-report-*.txt
+payload-validation-*.txt

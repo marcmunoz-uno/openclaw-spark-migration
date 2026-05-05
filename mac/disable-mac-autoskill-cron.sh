@@ -8,7 +8,10 @@
 set -euo pipefail
 
 CRON_PATTERN="${CRON_PATTERN:-cron_daily_replay.sh}"
-BACKUP_DIR="${BACKUP_DIR:-$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/.cron-backup}"
+# Default backup OUTSIDE the repo so a stray `git add -A` can't push crontab
+# snapshots (which may contain env vars or secrets). Override with BACKUP_DIR=
+# if you want to put it elsewhere.
+BACKUP_DIR="${BACKUP_DIR:-${HOME}/.openclaw-migration-backup}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 
 mkdir -p "${BACKUP_DIR}"
