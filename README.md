@@ -19,19 +19,23 @@ Do not commit the generated archives. They can contain tokens, channel credentia
 ## Folder layout
 
 - `mac/preflight-openclaw-migration.sh`
-  Checks the Mac-side OpenClaw paths, SSH reachability, and bundle prerequisites.
-- `mac/stop-openclaw-on-mac.sh`
-  Stops the local Mac gateway before you create a transfer bundle.
-- `mac/start-openclaw-on-mac.sh`
-  Starts the local Mac gateway again if you need to roll back or keep using it temporarily.
+  Checks Mac-side OpenClaw paths, SSH reachability, **Spark-side openclaw at non-PATH locations**, **live crontab jobs that would collide with migration**, and **prior-migration artifacts on the Spark**.
+- `mac/disable-mac-autoskill-cron.sh` *(new)*
+  Snapshots the current Mac crontab and removes any line matching `cron_daily_replay.sh` (or your `CRON_PATTERN`) so the 5am autoskill job can't fire mid-transfer and write to a now-stale `.openclaw`.
+- `mac/restore-mac-autoskill-cron.sh` *(new)*
+  Restores the most recent crontab snapshot. Run after migration if you want the Mac side back, or skip if the Spark is now authoritative.
+- `mac/stop-openclaw-on-mac.sh` / `mac/start-openclaw-on-mac.sh`
+  Stop / restart the local Mac gateway around bundling.
 - `mac/create-openclaw-transfer-bundle.sh`
   Creates a timestamped archive of state and workspace on the Mac.
 - `mac/copy-bundle-to-spark.sh`
-  Copies the generated bundle to the Spark over SSH/SCP.
+  Copies the generated bundle to the Spark over SCP.
 - `spark/restore-openclaw-on-spark.sh`
-  Restores the bundle on the Spark, applies OpenClaw doctor, and prints next steps.
+  Restores the bundle on the Spark. Now: stops any running gateway first, finds openclaw via `OPENCLAW_BIN` → `/home/mxrcmunoz/Desktop/bin/openclaw` → PATH, backs up existing state with timestamp before clobbering.
+- `spark/rewrite-mac-paths.sh` *(new)*
+  Rewrites `/Users/marcmunoz/.openclaw` → `${OPENCLAW_STATE_TARGET}` and `/Users/marcmunoz/` → `/home/mxrcmunoz/` inside every JSON config in the restored state. Generates a `broken-paths-report-*.txt` listing any rewritten path that doesn't exist on the Spark — those are workloads (autoskill, n8n-workflows, etc.) that need to be migrated separately before their cron jobs can succeed.
 - `spark/verify-openclaw-on-spark.sh`
-  Runs post-restore checks on the Spark and prints the remote-connect next steps.
+  Runs post-restore + post-rewrite checks: openclaw doctor, residual Mac-path leaks, broken-paths report summary.
 
 ## Assumptions
 
@@ -47,6 +51,7 @@ On the Mac:
 ```bash
 chmod +x mac/*.sh
 ./mac/preflight-openclaw-migration.sh
+./mac/disable-mac-autoskill-cron.sh   # NEW — freeze live crons that could write mid-transfer
 ./mac/stop-openclaw-on-mac.sh
 ./mac/create-openclaw-transfer-bundle.sh
 ./mac/copy-bundle-to-spark.sh
@@ -58,14 +63,19 @@ Then SSH from the Mac into the Spark:
 ssh <spark-user>@<spark-host>
 ```
 
-Yes, once SSH is working from the Mac to the Spark, you can log into the Spark directly and complete the restore from there.
-
 On the Spark:
 
 ```bash
-chmod +x ../restore-openclaw-on-spark.sh
+chmod +x ../*.sh
 ../restore-openclaw-on-spark.sh
-../verify-openclaw-on-spark.sh
+../rewrite-mac-paths.sh               # NEW — rewrites /Users/marcmunoz/... → Spark equivalents
+../verify-openclaw-on-spark.sh        # surfaces residual Mac paths + broken-paths report
+```
+
+If anything goes wrong, restore the Mac autoskill cron:
+
+```bash
+./mac/restore-mac-autoskill-cron.sh
 ```
 
 If the Spark uses a custom OpenClaw home instead of `~/.openclaw`, set these before restore:
