@@ -2,7 +2,21 @@
 set -euo pipefail
 
 RESTORE_ROOT="${1:-$PWD}"
-OPENCLAW_BIN="${OPENCLAW_BIN:-openclaw}"
+
+# Spark-side OpenClaw lives at a wrapper script that may not be on PATH.
+# Try common locations in order: explicit override → Desktop wrapper → PATH lookup.
+if [[ -n "${OPENCLAW_BIN:-}" ]]; then
+  : # honor caller's override
+elif [[ -x /home/mxrcmunoz/Desktop/bin/openclaw ]]; then
+  OPENCLAW_BIN="/home/mxrcmunoz/Desktop/bin/openclaw"
+elif command -v openclaw >/dev/null 2>&1; then
+  OPENCLAW_BIN="openclaw"
+else
+  echo "Could not find openclaw on this Spark." >&2
+  echo "Tried: \$OPENCLAW_BIN, /home/mxrcmunoz/Desktop/bin/openclaw, and \$PATH." >&2
+  echo "Set OPENCLAW_BIN=/path/to/openclaw and rerun." >&2
+  exit 1
+fi
 
 if [[ -n "${OPENCLAW_HOME:-}" ]]; then
   DEFAULT_STATE_TARGET="${OPENCLAW_HOME%/}/.openclaw"
@@ -22,12 +36,23 @@ if [[ ! -d "${STATE_SOURCE}" ]]; then
 fi
 
 cat <<EOF
-Restore targets:
+Restore plan:
+  OPENCLAW_BIN:     ${OPENCLAW_BIN}
   OPENCLAW_HOME:    ${OPENCLAW_HOME:-<unset>}
   state target:     ${STATE_TARGET}
   workspace target: ${WORKSPACE_TARGET}
   restore source:   ${RESTORE_ROOT}
 EOF
+
+# NEW: stop any running gateway BEFORE we clobber its state.
+echo
+echo "Stopping any running Spark openclaw gateway (best effort)..."
+"${OPENCLAW_BIN}" gateway stop 2>/dev/null || true
+# Belt-and-suspenders: kill any straggler openclaw processes that own the gateway port
+sleep 1
+if pgrep -f "openclaw" >/dev/null 2>&1; then
+  echo "  (some openclaw processes still alive — leaving them; they'll pick up new state on next gateway start)"
+fi
 
 mkdir -p "$(dirname "${STATE_TARGET}")"
 
@@ -41,13 +66,11 @@ cp -a "${STATE_SOURCE}" "${STATE_TARGET}"
 
 if [[ -d "${WORKSPACE_SOURCE}" && "${WORKSPACE_SOURCE}" != "${STATE_SOURCE}/workspace" ]]; then
   mkdir -p "$(dirname "${WORKSPACE_TARGET}")"
-
   if [[ -e "${WORKSPACE_TARGET}" ]]; then
     workspace_backup="${WORKSPACE_TARGET}.pre-migration.$(date +%Y%m%d-%H%M%S)"
     mv "${WORKSPACE_TARGET}" "${workspace_backup}"
     echo "Backed up existing workspace to ${workspace_backup}"
   fi
-
   cp -a "${WORKSPACE_SOURCE}" "${WORKSPACE_TARGET}"
 fi
 
@@ -56,16 +79,27 @@ if [[ -f "${WORKSPACE_TARGET%/}/BOOTSTRAP.md" ]]; then
   rm -f "${WORKSPACE_TARGET%/}/BOOTSTRAP.md"
 fi
 
+echo
 echo "Running OpenClaw doctor"
 "${OPENCLAW_BIN}" doctor || true
 
 cat <<EOF
-Restore complete.
 
-Suggested next commands:
-  ${OPENCLAW_BIN} status
-  ${OPENCLAW_BIN} gateway status
-  ${OPENCLAW_BIN} gateway
+Restore complete. Next steps (REQUIRED before starting the gateway):
 
-If this host should be your primary gateway, start the gateway here and then point the macOS app at this Spark using Remote over SSH.
+  1. Rewrite Mac paths inside the restored config — without this, every cron
+     job that references /Users/marcmunoz/... will fail on the Spark.
+
+       bash ${RESTORE_ROOT%/}/../rewrite-mac-paths.sh
+         (pass STATE_TARGET=${STATE_TARGET} if it's not the default)
+
+  2. Review broken-paths-report-*.txt inside ${STATE_TARGET}/. Any path it lists
+     points to a workload that exists ONLY on the Mac. Migrate those workloads
+     before the matching cron jobs will succeed.
+
+  3. ${OPENCLAW_BIN} status
+  4. ${OPENCLAW_BIN} gateway status
+  5. ${OPENCLAW_BIN} gateway     # or the LAN launcher: /home/mxrcmunoz/Desktop/bin/ocgw-lan
+
+After the Spark gateway is healthy, point the macOS app at it via Remote over SSH.
 EOF
