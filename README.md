@@ -54,6 +54,14 @@ Do not commit the generated archives. They can contain tokens, channel credentia
   Walks every cron payload, runs three checks per job: `bash -n` on fenced shell blocks (syntax errors), `command -v` on every binary token (missing tools), `test -e` on every `/home/mxrcmunoz/*` and `/opt/*` path (missing files). Outputs a green/yellow/red sorted report.
 - `spark/start-spark-gateway.sh` *(existing)*
   Guarded gateway start. Refuses to start until path-leak check, broken-paths report, and zero-broken-paths all pass. `--force` to bypass.
+- `mac/disable-mac-launchd-jobs.sh` / `mac/restore-mac-launchd-jobs.sh` *(new)*
+  macOS uses launchd, not just crontab. Without unloading these plists, OpenClaw + Hermes + agent-memory + godmode + ngrok-mcp would auto-restart on Mac boot/login, defeating the cutover. Targets specifically: `ai.openclaw.gateway`, `ai.hermes.gateway`, `com.agent-memory-server`, `com.agent-memory-watcher`, `com.godmode-api`, `com.marcmunoz.ngrok-mcp`. Snapshots which were loaded for byte-perfect restore.
+- `mac/migrate-hermes.sh` / `mac/migrate-godmode.sh` *(new)*
+  Hermes (`~/.hermes/`, port 8642) and Godmode (`~/godmode/`) are separate services that OpenClaw's `mcporter.json` references but jobs.json does NOT (so `migrate-workloads-to-spark.sh` doesn't catch them). Each rsyncs the source dir over with sensible excludes; venv must be recreated + service registered with the next two scripts.
+- `spark/setup-mcp-server-services.sh` *(new)*
+  Creates systemd `--user` services on the Spark for the persistent processes that ran via macOS launchd: agent-memory-server (FastAPI on :8100), agent-memory-watcher, hermes-gateway (:8642), godmode-api. Skipped: ngrok-mcp (Mac-bound auth flow; set up fresh on Spark only if needed). Idempotent — re-runnable.
+- `spark/verify-mcp-servers.sh` *(new)*
+  Walks every server in `mcporter.json` and verifies it's reachable on this Spark. HTTP servers get curl-pinged. stdio servers with absolute paths get checked for command + script existence. stdio servers using bare commands (npx, conway-terminal) get `command -v` checked. Outputs green/yellow/red so you know which OpenClaw cron payloads will succeed when they invoke these MCP servers.
 
 ## Assumptions
 
@@ -65,26 +73,40 @@ Do not commit the generated archives. They can contain tokens, channel credentia
 ## End-to-end flow
 
 ```
-─ Mac side ──────────────────────────────────────────
+─ Mac side: prepare ─────────────────────────────────
   ./mac/preflight-openclaw-migration.sh         preflight (warns: live cron, missing Spark bin, prior migration)
-  ./mac/audit-mac-only-payloads.sh              flag jobs that use osascript/blooio/etc — can't run on Linux
+  ./mac/audit-mac-only-payloads.sh              flag jobs that use osascript/pbcopy/mdfind/etc — can't run on Linux
   ./mac/disable-mac-autoskill-cron.sh           freeze live cron jobs
   ./mac/stop-openclaw-on-mac.sh                 stop gateway + kill stragglers + 5s quiesce
+
+─ Mac side: transfer ────────────────────────────────
   ./mac/create-openclaw-transfer-bundle.sh      bundle .openclaw + workspace
   ./mac/copy-bundle-to-spark.sh                 scp + sha256 verify + push companion scripts
   ./mac/transfer-secrets-to-spark.sh            scp .env files with chmod 600 + hash verify
   ./mac/migrate-workloads-to-spark.sh           rsync/clone repos referenced by jobs.json (--dry-run first)
+  ./mac/migrate-hermes.sh                       rsync ~/.hermes/ (separate from workloads — not in jobs.json)
+  ./mac/migrate-godmode.sh                      rsync ~/godmode/ (same — separate service host)
 
 ─ Spark side (ssh dgx-spark) ────────────────────────
   bash ~/openclaw-migration/restore-openclaw-on-spark.sh    restore state, stop running gateway
   bash ~/openclaw-migration/rewrite-mac-paths.sh            rewrite /Users/marcmunoz paths + broken-paths report
   bash ~/openclaw-migration/post-migration-fixups.sh        TZ + symlinks + chown + recreate venvs
-  bash ~/openclaw-migration/deploy-agent-memory-server.sh   point agent-memory-server at rag-chromadb on :8003 + re-ingest vault
+  bash ~/openclaw-migration/deploy-agent-memory-server.sh   point agent-memory at rag-chromadb on :8003 + re-ingest
+  bash ~/openclaw-migration/setup-mcp-server-services.sh    systemd --user services for agent-memory + hermes + godmode
+  bash ~/openclaw-migration/verify-mcp-servers.sh           green/yellow/red per MCP server in mcporter.json
   bash ~/openclaw-migration/validate-payloads.sh            green/yellow/red per cron job
   bash ~/openclaw-migration/verify-openclaw-on-spark.sh     openclaw doctor + leak check + report summary
   bash ~/openclaw-migration/start-spark-gateway.sh          GUARDED start (refuses if checks fail)
 
-─ Mac side (final cutover, only after Spark is verified)
+─ Verification window (24-72 hours) ─────────────────
+  Spark gateway running ─ watch logs ─ confirm cron jobs fire
+  Mac OpenClaw stays archived/stopped ─ Mac client points at Spark gateway
+  Re-enable Mac autoskill cron ONLY if you want a parallel reference run:
+    ./mac/restore-mac-autoskill-cron.sh
+  When Spark has been clean for 24+ hrs and you trust it: proceed to cutover
+
+─ Mac side: permanent cutover (only after verification passes) ─
+  ./mac/disable-mac-launchd-jobs.sh             unload OpenClaw + agent-memory + hermes + godmode + ngrok-mcp launchd plists
   ./mac/finalize-mac-cutover.sh                 archive Mac state + drop OpenClaw cron lines (REVERSIBLE)
 ```
 
@@ -92,6 +114,7 @@ If anything goes wrong, every step has a reversal:
 
 ```bash
 ./mac/restore-mac-autoskill-cron.sh   # undo the cron freeze
+./mac/restore-mac-launchd-jobs.sh     # re-load Mac launchd jobs
 ./mac/start-openclaw-on-mac.sh        # bring Mac gateway back up
 ./mac/undo-mac-cutover.sh             # restore archived ~/.openclaw + crontab snapshot
 ```
