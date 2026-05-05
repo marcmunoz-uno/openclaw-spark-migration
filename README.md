@@ -49,15 +49,19 @@ Do not commit the generated archives. They can contain tokens, channel credentia
 ```
 ─ Mac side ──────────────────────────────────────────
   ./mac/preflight-openclaw-migration.sh         preflight (warns: live cron, missing Spark bin, prior migration)
+  ./mac/audit-mac-only-payloads.sh              flag jobs that use osascript/blooio/etc — can't run on Linux
   ./mac/disable-mac-autoskill-cron.sh           freeze live cron jobs
-  ./mac/stop-openclaw-on-mac.sh                 stop Mac gateway
+  ./mac/stop-openclaw-on-mac.sh                 stop gateway + kill stragglers + 5s quiesce
   ./mac/create-openclaw-transfer-bundle.sh      bundle .openclaw + workspace
-  ./mac/copy-bundle-to-spark.sh                 scp to Spark
+  ./mac/copy-bundle-to-spark.sh                 scp + sha256 verify + push companion scripts
+  ./mac/transfer-secrets-to-spark.sh            scp .env files with chmod 600 + hash verify
   ./mac/migrate-workloads-to-spark.sh           rsync/clone repos referenced by jobs.json (--dry-run first)
 
 ─ Spark side (ssh dgx-spark) ────────────────────────
   bash ~/openclaw-migration/restore-openclaw-on-spark.sh    restore state, stop running gateway
-  bash ~/openclaw-migration/rewrite-mac-paths.sh            rewrite /Users/marcmunoz paths in JSON, build broken-paths report
+  bash ~/openclaw-migration/rewrite-mac-paths.sh            rewrite /Users/marcmunoz paths + broken-paths report
+  bash ~/openclaw-migration/post-migration-fixups.sh        TZ + symlinks + chown + recreate venvs
+  bash ~/openclaw-migration/validate-payloads.sh            green/yellow/red per cron job
   bash ~/openclaw-migration/verify-openclaw-on-spark.sh     openclaw doctor + leak check + report summary
   bash ~/openclaw-migration/start-spark-gateway.sh          GUARDED start (refuses if checks fail)
 

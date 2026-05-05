@@ -156,7 +156,10 @@ migrate_via_rsync() {
   local mac_dir="$1" spark_dir="$2"
   echo "  → rsync ${mac_dir} → ${SPARK_USER}@${SPARK_HOST}:${spark_dir}"
   ssh_run "mkdir -p \$(dirname '${spark_dir}')"
-  rsync -az --info=stats1 "${RSYNC_EXCLUDES[@]}" \
+  # --no-owner --no-group: Mac uid 501 → would land as wrong owner on Spark.
+  # rsync uses the SSH login user (mxrcmunoz, uid 1000) by default, which is correct.
+  # -a = archive but we override owner/group preservation.
+  rsync -rlptDz --info=stats1 --no-owner --no-group "${RSYNC_EXCLUDES[@]}" \
     "${mac_dir}/" "${SPARK_USER}@${SPARK_HOST}:${spark_dir}/"
 }
 
