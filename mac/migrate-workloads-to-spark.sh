@@ -30,7 +30,7 @@ SPARK_HOME_PREFIX="${SPARK_HOME_PREFIX:-/home/mxrcmunoz}"
 ASSUME_YES="${ASSUME_YES:-no}"
 DRY_RUN="${DRY_RUN:-no}"
 
-# What to skip when rsyncing — keep big build/cache dirs out of the transfer
+# What to skip when rsyncing — keep big build/cache/log/local-state dirs out
 RSYNC_EXCLUDES=(
   "--exclude=.git"
   "--exclude=.venv"
@@ -40,6 +40,8 @@ RSYNC_EXCLUDES=(
   "--exclude=.next"
   "--exclude=dist"
   "--exclude=build"
+  "--exclude=*.log"        # log files balloon repos and don't need migrating
+  "--exclude=chroma_db"    # local PersistentClient data — re-ingested via deploy-agent-memory-server.sh
   "--exclude=.DS_Store"
   "--exclude=*.pyc"
   "--exclude=99-data"

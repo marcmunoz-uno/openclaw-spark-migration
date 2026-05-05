@@ -79,6 +79,7 @@ Do not commit the generated archives. They can contain tokens, channel credentia
   bash ~/openclaw-migration/restore-openclaw-on-spark.sh    restore state, stop running gateway
   bash ~/openclaw-migration/rewrite-mac-paths.sh            rewrite /Users/marcmunoz paths + broken-paths report
   bash ~/openclaw-migration/post-migration-fixups.sh        TZ + symlinks + chown + recreate venvs
+  bash ~/openclaw-migration/deploy-agent-memory-server.sh   point agent-memory-server at rag-chromadb on :8003 + re-ingest vault
   bash ~/openclaw-migration/validate-payloads.sh            green/yellow/red per cron job
   bash ~/openclaw-migration/verify-openclaw-on-spark.sh     openclaw doctor + leak check + report summary
   bash ~/openclaw-migration/start-spark-gateway.sh          GUARDED start (refuses if checks fail)
