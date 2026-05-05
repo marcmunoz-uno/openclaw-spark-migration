@@ -17,7 +17,11 @@ fi
 
 echo
 echo "2. Looking for stragglers (openclaw, openclaw-tui, anything spawned by openclaw)"
-mapfile -t pids < <(pgrep -f "openclaw" | grep -v "$$" || true)
+# while-read instead of mapfile (mapfile is bash 4+; macOS ships bash 3.2)
+pids=()
+while IFS= read -r p; do
+  [[ -n "${p}" ]] && pids+=("${p}")
+done < <(pgrep -f "openclaw" 2>/dev/null | grep -v "$$" || true)
 
 if [[ ${#pids[@]} -eq 0 ]]; then
   echo "   none found"

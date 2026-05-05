@@ -72,7 +72,12 @@ done
 
 # Extract every unique top-level Mac dir referenced from jobs.json,
 # excluding things already inside the .openclaw bundle.
-mapfile -t TOP_DIRS < <(
+# Use while-read instead of mapfile/readarray — macOS default bash is 3.2,
+# and those builtins arrived in bash 4.
+TOP_DIRS=()
+while IFS= read -r line; do
+  [[ -n "${line}" ]] && TOP_DIRS+=("${line}")
+done < <(
   python3 - "${JOBS_JSON}" "${MAC_HOME_PREFIX}" <<'PY'
 import json, re, sys
 jobs_path, mac_home = sys.argv[1:3]
