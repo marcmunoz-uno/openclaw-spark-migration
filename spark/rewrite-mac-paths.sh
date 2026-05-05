@@ -12,7 +12,6 @@
 #
 # Conservative behaviour: ONLY rewrites JSON files (jobs.json, agents/*.json,
 # flows/*.json, etc.) — does not touch logs, markdown, or python source.
-# If you want to extend the scope, edit FILE_GLOBS below.
 
 set -euo pipefail
 
@@ -48,7 +47,6 @@ cp -a "${STATE_TARGET}" "${BACKUP_DIR}"
 echo "Backed up current state to ${BACKUP_DIR}"
 
 # Find every JSON file that contains a Mac path
-FILE_GLOBS=("*.json")
 matched_files=()
 while IFS= read -r f; do
   matched_files+=("$f")
